@@ -213,5 +213,36 @@ void init_distance(py::module_ &m){
         }
         return linking_number;
     });
+    m.def("compute_points_enclosed_in_surface", [](const vector<PyArray>& gammac, const PyArray& gammas, const PyArray& norms, const double dphis, const double dthetas) {
+        int ncurves = gammac.size();
+        int nqpoints = gammas.shape(0) * gammas.shape(1);
+
+        const double *surf_ptr = gammas.data();
+        const double *surf_n_ptr = norms.data();
+
+        int point_counter = 0;
+        #pragma omp parallel for reduction(+:point_counter)
+        for (int p = 0; p < ncurves; p++) {
+            int curve_nphi = gammac[p].shape(0);
+            const double *curve_ptr = gammac[p].data();
+            for (int i = 0; i < curve_nphi; i++){
+                double difference[3] = { 0 };
+                double ptn_total = 0;
+                double det, dr;
+                for (int q = 0; q < nqpoints; q++) {
+                    difference[0] = (curve_ptr[3*i+0] - surf_ptr[3*q+0]);
+                    difference[1] = (curve_ptr[3*i+1] - surf_ptr[3*q+1]);
+                    difference[2] = (curve_ptr[3*i+2] - surf_ptr[3*q+2]);
+                    dr = std::sqrt(difference[0]*difference[0] + difference[1]*difference[1] + difference[2]*difference[2]);
+                    det = difference[0]*surf_n_ptr[3*q+0] + difference[1]*surf_n_ptr[3*q+1] + difference[2]*surf_n_ptr[3*q+2];
+                    ptn_total += det / (dr * dr * dr);
+                }
+                point_counter += std::round(std::abs(ptn_total * dphis * dthetas / (4 * M_PI)));
+            }
+        }
+        return point_counter;
+    
+    
+    });
 
 }

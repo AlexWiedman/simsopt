@@ -11,7 +11,7 @@ from simsopt.geo.curvehelical import CurveHelical
 from simsopt.geo.curverzfourier import CurveRZFourier
 from simsopt.geo.curveobjectives import CurveLength, LpCurveCurvature, \
     LpCurveTorsion, CurveCurveDistance, ArclengthVariation, \
-    MeanSquaredCurvature, CurveSurfaceDistance, LinkingNumber
+    MeanSquaredCurvature, CurveSurfaceDistance, LinkingNumber, CurveSurfaceIntersection
 from simsopt.geo.surfacerzfourier import SurfaceRZFourier
 from simsopt.configs.zoo import get_data
 from simsopt._core.json import GSONDecoder, GSONEncoder, SIMSON
@@ -466,6 +466,19 @@ class Testing(unittest.TestCase):
         dists = np.linalg.norm(gamma1[:, None, :] - gamma2[None, :, :], axis=2)
         dist_direct = np.min(dists)
         self.assertAlmostEqual(dist_class, dist_direct, msg=f"Class: {dist_class}, Direct: {dist_direct}")
+    
+    def test_curve_surface_intersection(self):
+        surface = SurfaceRZFourier.from_nphi_ntheta(nfp=3, nphi=32, ntheta=32, ntor=0, range="half period")
+        surface.set('rc(0,0)', 1.0)
+        surface.set('rc(1,0)', 0.5)
+        surface.set('zs(1,0)', 0.5)
+        curves1 = create_equally_spaced_curves(ncurves=2, nfp=3, stellsym=True, R0=1, R1=0.45, numquadpoints=30)
+        curves2 = create_equally_spaced_curves(ncurves=2, nfp=3, stellsym=True, R0=1, R1=0.55, numquadpoints=30)
+        objective1 = CurveSurfaceIntersection(curves1, surface)
+        objective2 = CurveSurfaceIntersection(curves2, surface)
+        
+        np.testing.assert_allclose(objective1.J(), 60, atol=1e-14, rtol=1e-14, err_msg="Enclosed quadpoints should be 60")
+        np.testing.assert_allclose(objective2.J(), 0, atol=1e-14, rtol=1e-14, err_msg="Enclosed quadpoints should be 0")
 
 if __name__ == "__main__":
     unittest.main()

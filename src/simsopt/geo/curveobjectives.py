@@ -11,7 +11,7 @@ import simsoptpp as sopp
 
 __all__ = ['CurveLength', 'LpCurveCurvature', 'LpCurveTorsion',
            'CurveCurveDistance', 'CurveSurfaceDistance', 'ArclengthVariation',
-           'MeanSquaredCurvature', 'LinkingNumber',
+           'MeanSquaredCurvature', 'LinkingNumber', 'CurveSurfaceIntersection'
            ]
 
 
@@ -598,6 +598,44 @@ class LinkingNumber(Optimizable):
             [c.gammadash() for c in self.curves],
             self.dphis,
             self.downsample,
+        )
+
+    @derivative_dec
+    def dJ(self):
+        return Derivative({})
+
+
+
+class CurveSurfaceIntersection(Optimizable):
+
+    def __init__(self, curves, surface):
+        Optimizable.__init__(self, depends_on=curves)
+        self.curves = curves
+        self.surface = surface
+
+        self.dphis = np.abs(surface.quadpoints_phi[1] - surface.quadpoints_phi[0])
+        self.dthetas = np.abs(surface.quadpoints_theta[1] - surface.quadpoints_theta[0])
+        self.dphic = np.abs(curves[0].quadpoints[1] - curves[0].quadpoints[0])
+        
+
+        r"""
+        Compute the number of quadpoints of a set of Curve objects which lie within a surface using a reduced form a Gauss' law.
+
+        Args:
+            curves (list of Curve, shape (n_curves)): 
+                The set of curves for which the linking number should be computed.
+            surface 
+        """
+
+    def J(self):
+        gammas = self.surface.gamma()
+        ns = self.surface.normal()
+        return sopp.compute_points_enclosed_in_surface(
+            [c.gamma() for c in self.curves],
+            gammas,
+            ns,
+            self.dphis,
+            self.dthetas
         )
 
     @derivative_dec
